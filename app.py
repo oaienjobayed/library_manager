@@ -54,58 +54,133 @@ if __name__ == "__main__":
     app.run(debug=True)
 
 """
-2. সব Explanation আলাদা করে Notes
-1. Import Section
-- Flask → Python দিয়ে Web Application তৈরি করার Framework।
-- jsonify → Python Data-কে JSON Response-এ Convert করে।
-- request → User-এর পাঠানো Request এবং Data গ্রহণ করে।
-- send_from_directory → নির্দিষ্ট Folder থেকে File পাঠায়।
-- Library → আমাদের তৈরি Library Class Import করে।
-2. Flask Application তৈরি
-- app = Flask(__name__) → Flask Application তৈরি করে।
-- __name__ → বর্তমান Python Module-এর পরিচয় দেয়।
-- library = Library() → Library Class-এর Object তৈরি করে।
-- এই Object ব্যবহার করে বই Add, Delete, Search এবং Undo করা হয়।
-3. Home Route
-- @app.route("/") → Website-এর Home Page-এর URL নির্ধারণ করে।
-- def home() → Home Page-এর Function।
-- send_from_directory() → static Folder থেকে index.html Browser-এ পাঠায়।
-4. GET API – get_books()
-- @app.route("/api/books", methods=["GET"]) → Book-এর Data পাওয়ার API তৈরি করে।
-- request.args.get("q", "") → URL থেকে Search Query গ্রহণ করে।
-- request.args.get("sort", "title") → কোন Attribute অনুযায়ী Sort হবে তা গ্রহণ করে।
-- if sort_key not in (...) → Valid Sort Key Check করে।
-- library.search(query) → Book Search করে।
-- library.sort_books(found, sort_key) → Search করা Book Sort করে।
-- len(library.books) → Library-তে মোট Book-এর সংখ্যা বের করে।
-- [b.to_dict() for b in ordered] → Book Object-গুলোকে Dictionary-তে Convert করে।
-- jsonify() → JSON Response পাঠায়।
-5. POST API – add_book()
-- methods=["POST"] → নতুন Data পাঠানোর API তৈরি করে।
-- request.get_json() → User-এর পাঠানো JSON Data গ্রহণ করে।
-- data.get("title", "") → Book-এর Title গ্রহণ করে।
-- data.get("author", "") → Author-এর নাম গ্রহণ করে।
-- strip() → Text-এর শুরু ও শেষের অতিরিক্ত Space Remove করে।
-- if not title or not author → Title অথবা Author দেওয়া হয়েছে কি না Check করে।
-- 400 → Bad Request Status Code।
-- try → কোনো Code Execute করার চেষ্টা করে।
-- int() → Year-কে Integer-এ Convert করে।
-- except → Error হলে সেটি Handle করে।
-- library.add_book() → Library-তে নতুন Book Add করে।
-- 201 → Created Status Code, অর্থাৎ নতুন Book তৈরি হয়েছে।
-6. DELETE API – delete_book()
-- methods=["DELETE"] → Book Delete করার API তৈরি করে।
-- <int:book_id> → URL থেকে Integer Book ID গ্রহণ করে।
-- library.delete_book(book_id) → নির্দিষ্ট ID-এর Book Delete করে।
-- {"ok": True} → Delete সফল হয়েছে বোঝায়।
-- 404 → Not Found Status Code, অর্থাৎ Book পাওয়া যায়নি।
-7. POST API – undo()
-- @app.route("/api/undo", methods=["POST"]) → Undo করার API তৈরি করে।
-- library.undo() → সর্বশেষ Action Undo করে।
-- {"ok": True} → Undo সফল হয়েছে বোঝায়।
-- 400 → Undo করার মতো কোনো Action নেই বোঝায়।
-8. Main Function
-- if __name__ == "__main__": → Python File সরাসরি Run করা হয়েছে কি না Check করে।
-- app.run() → Flask Server চালু করে।
-- debug=True → Development Mode-এ Error Details এবং Automatic Reload সুবিধা দেয়। Production-এ এটি বন্ধ রাখতে হয়।
+
+# Flask থেকে প্রয়োজনীয় Module এবং Function Import করছি।
+from flask import Flask, jsonify, request, send_from_directory
+
+# আমাদের Library Class Import করছি।
+from models import Library
+
+
+# Flask Application তৈরি করছি।
+app = Flask(__name__)
+
+# Library Class-এর Object তৈরি করছি।
+# এর মাধ্যমে বই Add, Delete, Search এবং Undo করা যাবে।
+library = Library()
+
+
+# Home Page-এর জন্য Route তৈরি করছি।
+@app.route("/")
+def home():
+    # static Folder থেকে index.html File Browser-এ পাঠাচ্ছি।
+    return send_from_directory("static", "index.html")
+
+
+# API তৈরি করছি, যার মাধ্যমে সব Book-এর Data পাওয়া যাবে।
+# GET Method ব্যবহার করে Data Read করা হবে।
+@app.route("/api/books", methods=["GET"])
+def get_books():
+
+    # URL থেকে q Parameter নিয়ে Search Query তৈরি করছি।
+    # Query না থাকলে Empty String থাকবে।
+    query = request.args.get("q", "")
+
+    # URL থেকে sort Parameter নিয়ে Sort করার Key নির্ধারণ করছি।
+    # Sort Key না থাকলে Default হিসেবে title ব্যবহার হবে।
+    sort_key = request.args.get("sort", "title")
+
+    # User যদি title, author অথবা year ছাড়া অন্য কিছু দেয়,
+    # তাহলে Default হিসেবে title ব্যবহার করা হবে।
+    if sort_key not in ("title", "author", "year"):
+        sort_key = "title"
+
+    # Library-এর Search Method ব্যবহার করে Book Search করছি।
+    found = library.search(query)
+
+    # Search করা Book-গুলো নির্দিষ্ট Key অনুযায়ী Sort করছি।
+    ordered = library.sort_books(found, sort_key)
+
+    # jsonify() দিয়ে Python Dictionary-কে JSON Response-এ Convert করছি।
+    # total দিয়ে Library-তে মোট কতটি Book আছে তা পাঠাচ্ছি।
+    # books দিয়ে Search এবং Sort করা Book-গুলোর Data পাঠাচ্ছি।
+    return jsonify({
+        "total": len(library.books),
+        "books": [b.to_dict() for b in ordered],
+    })
+
+
+# নতুন Book Add করার জন্য POST API তৈরি করছি।
+@app.route("/api/books", methods=["POST"])
+def add_book():
+
+    # User-এর পাঠানো JSON Data গ্রহণ করছি।
+    data = request.get_json()
+
+    # JSON থেকে Book-এর Title নিচ্ছি।
+    # strip() দিয়ে শুরু এবং শেষের অতিরিক্ত Space Remove করছি।
+    title = data.get("title", "").strip()
+
+    # JSON থেকে Author-এর নাম নিচ্ছি।
+    # strip() দিয়ে অতিরিক্ত Space Remove করছি।
+    author = data.get("author", "").strip()
+
+    # Title অথবা Author Empty থাকলে Error Response পাঠাচ্ছি।
+    if not title or not author:
+        return jsonify({"error": "বইয়ের নাম আর লেখক দুটোই দিতে হবে"}), 400
+
+    # Year-কে Integer-এ Convert করার চেষ্টা করছি।
+    try:
+        year = int(data.get("year"))
+
+    # Year Convert করতে সমস্যা হলে TypeError অথবা ValueError হবে।
+    except (TypeError, ValueError):
+        # Year সঠিকভাবে না দিলে Error Message এবং 400 Status Code পাঠাচ্ছি।
+        return jsonify({"error": "সাল সংখ্যায় লিখুন, যেমন 2020"}), 400
+
+    # Library-এর add_book() Method ব্যবহার করে নতুন Book Add করছি।
+    # Category না দিলে Default হিসেবে Empty String থাকবে।
+    book = library.add_book(title, author, year, data.get("category", ""))
+
+    # নতুন Book-এর Data JSON Response হিসেবে পাঠাচ্ছি।
+    # 201 Status Code বোঝায় নতুন Resource তৈরি হয়েছে।
+    return jsonify(book.to_dict()), 201
+
+
+# নির্দিষ্ট ID অনুযায়ী Book Delete করার API তৈরি করছি।
+# <int:book_id> URL থেকে Integer Book ID গ্রহণ করবে।
+@app.route("/api/books/<int:book_id>", methods=["DELETE"])
+def delete_book(book_id):
+
+    # Library-এর delete_book() Method দিয়ে Book Delete করার চেষ্টা করছি।
+    if library.delete_book(book_id):
+
+        # Delete সফল হলে OK Response পাঠাচ্ছি।
+        return jsonify({"ok": True})
+
+    # Book ID না পাওয়া গেলে Error Message এবং 404 Status Code পাঠাচ্ছি।
+    return jsonify({"error": "এই বইটা পাওয়া যায়নি"}), 404
+
+
+# আগের Action Undo করার জন্য POST API তৈরি করছি।
+@app.route("/api/undo", methods=["POST"])
+def undo():
+
+    # Library-এর undo() Method ব্যবহার করে সর্বশেষ Action Undo করছি।
+    if library.undo():
+
+        # Undo সফল হলে OK Response পাঠাচ্ছি।
+        return jsonify({"ok": True})
+
+    # Undo করার মতো কোনো Action না থাকলে Error এবং 400 Status Code পাঠাচ্ছি।
+    return jsonify({"error": "আনডু করার মতো কিছু নেই"}), 400
+
+
+# Check করছি Python File সরাসরি Run করা হয়েছে কি না।
+if __name__ == "__main__":
+
+    # Flask Development Server চালু করছি।
+    # debug=True থাকলে Development-এর সময় Error Details দেখা যায়
+    # এবং Code পরিবর্তন করলে Server Automatically Reload হয়।
+    app.run(debug=True)
 """
