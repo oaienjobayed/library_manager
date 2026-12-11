@@ -220,7 +220,3 @@ class LinkedList:
         # সব Data Python List হিসেবে Return করছি।
         return items
 """
-
-
-
-
