@@ -1,4 +1,8 @@
 from storage import load_books, save_books
+from collections import Counter
+from algorithm import LinkedList, binary_search
+from structures import (WaitingList, build_category_tree, tree_to_dict,
+                        build_graph, related_books)
 
 #models.py লেখো (OOP + Core Python)
 "এই ফাইলে আমরা Book ক্লাস বানাব। নিজে হাতে লেখো:"
@@ -33,6 +37,8 @@ class Library:
     def __init__(self):
         self.books = [Book.from_dict(d) for d in load_books()]
         self.undo_stack = []
+        self.history = LinkedList()
+        self.waiting = WaitingList()
 
     def _save(self):
         save_books([b.to_dict() for b in self.books])
@@ -44,6 +50,7 @@ class Library:
         book = Book(self._next_id(), title, author, int(year), category)
         self.books.append(book)
         self.undo_stack.append(("add", book.id))
+        self.history.add_first(f"বই যোগ: {title}")
         self._save()
         return book
 
@@ -52,6 +59,7 @@ class Library:
             if book.id == book_id:
                 self.books.remove(book)
                 self.undo_stack.append(("delete", book))
+                self.history.add_first(f"বই মোছা: {book.title}")
                 self._save()
                 return True
             return False
@@ -72,8 +80,31 @@ class Library:
                 self.books = [b for b in self.books if b.id != data]
             else:
                 self.books.append(data)
+                self.history.add_first("আনডু করা হলো")
             self._save()
             return True
+
+    def find_by_year(self,year):
+        ordered = self.sort_books(self.books, "year")
+        years = [b.year for b in ordered]
+        i = binary_search(years, year)
+        if i == -1:
+            return []
+        left = right = i
+        while left > 0 and years[left - 1] == year:
+            left -= 1
+        while right < len(years) - 1 and years[right + 1] == years:
+            right += 1
+        return ordered[left:right + 1]
+
+    def category_tree(self):
+        counts = Counter(b.category for b in self.books)
+        return tree_to_dict(build_category_tree(), counts)
+
+    def related(self, book_id):
+        graph = build_graph(self.books)
+        ids = related_books(graph, book_id)
+        return [b for b in self.books if b.id in ids]
 
 """
 class Library:

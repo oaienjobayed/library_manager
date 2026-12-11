@@ -1,5 +1,6 @@
 from flask import Flask, jsonify, request, send_from_directory
 from models import Library
+from algorithm import compare_search_speed
 
 app = Flask(__name__)
 library = Library()
@@ -49,6 +50,54 @@ def undo():
     if library.undo():
         return jsonify({"ok": True})
     return jsonify({"error": "there is nothing have to undo"}), 400
+
+@app.route("/api/books/year/<int:year>")
+def books_by_year(year):
+    return jsonify({"books": [b.to_dict() for b in library.find_by_year(year)]})
+
+
+@app.route("/api/books/<int:book_id>/related")
+def book_related(book_id):
+    return jsonify({"books": [b.to_dict() for b in library.related(book_id)]})
+
+
+@app.route("/api/history")
+def history():
+    return jsonify({"items": library.history.to_list(10)})
+
+
+@app.route("/api/categories")
+def categories():
+    return jsonify(library.category_tree())
+
+
+@app.route("/api/waiting", methods=["GET"])
+def waiting_list():
+    return jsonify({"items": library.waiting.to_list()})
+
+
+@app.route("/api/waiting", methods=["POST"])
+def waiting_join():
+    data = request.get_json()
+    person = data.get("person", "").strip()
+    book = data.get("book", "").strip()
+    if not person or not book:
+        return jsonify({"error": "নাম আর বইয়ের নাম দুটোই দিতে হবে"}), 400
+    library.waiting.join(person, book)
+    return jsonify({"ok": True}), 201
+
+
+@app.route("/api/waiting/serve", methods=["POST"])
+def waiting_serve():
+    served = library.waiting.serve()
+    if served is None:
+        return jsonify({"error": "অপেক্ষার তালিকা ফাঁকা"}), 400
+    return jsonify({"ok": True, "served": served})
+
+
+@app.route("/api/speed")
+def speed():
+    return jsonify(compare_search_speed())
 
 if __name__ == "__main__":
     app.run(debug=True)
