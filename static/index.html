@@ -33,6 +33,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .meta{color:var(--mute);font-size:.9rem}
 .del{color:var(--danger);padding:6px 12px}
 .empty{padding:28px;text-align:center;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+.panel ul{margin:6px 0 0;padding-left:20px}
+.panel p{margin:8px 0 0;color:var(--mute)}
 #msg{min-height:1.5em;color:var(--danger);margin:8px 0 0}
 </style>
 </head>
@@ -71,6 +75,37 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
   <p class="stats" id="stats"></p>
   <ul class="shelf" id="shelf"></ul>
+
+  <section class="panel" style="margin-top:18px">
+    <h2 id="outTitle">সাল দিয়ে খুঁজুন (Binary search)</h2>
+    <div class="row" style="margin-top:0">
+      <div><label for="yq">সাল</label><input id="yq" type="number"></div>
+      <button id="yBtn">খুঁজুন</button>
+    </div>
+    <ul id="out"></ul>
+  </section>
+
+  <div class="two">
+    <section class="panel"><h2>ক্যাটাগরির গাছ (Tree, Recursion)</h2><ul id="tree"></ul></section>
+    <section class="panel"><h2>কাজের ইতিহাস (Linked list)</h2><ul id="hist"></ul></section>
+  </div>
+
+  <section class="panel">
+    <h2>অপেক্ষার তালিকা (Queue)</h2>
+    <div class="row" style="margin-top:0">
+      <div><label for="wp">নাম</label><input id="wp"></div>
+      <div><label for="wb">বইয়ের নাম</label><input id="wb"></div>
+      <button class="main" id="wJoin">লাইনে দাঁড়ান</button>
+      <button id="wServe">প্রথম জনকে সেবা দিন</button>
+    </div>
+    <ul id="wList"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>গতির তুলনা (Time complexity)</h2>
+    <button id="spBtn">Linear আর Binary search মাপুন</button>
+    <p id="spOut"></p>
+  </section>
 </main>
 
 <script>
@@ -96,6 +131,7 @@ async function load(){
   const q = encodeURIComponent($("q").value.trim());
   const data = await request(`/books?q=${q}&sort=${$("sort").value}`);
   if(!data) return;
+  loadSide();
   const shelf = $("shelf");
   shelf.innerHTML = "";
   $("stats").textContent = `মোট ${data.total}টি বইয়ের মধ্যে ${data.books.length}টি দেখানো হচ্ছে`;
@@ -121,7 +157,14 @@ async function load(){
     const del = document.createElement("button");
     del.className = "del"; del.textContent = "মুছুন";
     del.onclick = async () => { showMsg(); if(await request(`/books/${b.id}`, {method:"DELETE"})) load(); };
-    li.append(spine, info, del);
+    const rel = document.createElement("button");
+    rel.textContent = "সম্পর্কিত বই";
+    rel.onclick = async () => {
+      showMsg();
+      const r = await request(`/books/${b.id}/related`);
+      if(r){ $("outTitle").textContent = `"${b.title}"-এর সম্পর্কিত বই`; fill("out", r.books.map(bookLine)); }
+    };
+    li.append(spine, info, rel, del);
     shelf.appendChild(li);
   }
 }
@@ -140,6 +183,44 @@ $("addBtn").onclick = async () => {
 $("undoBtn").onclick = async () => { showMsg(); if(await request("/undo", {method:"POST"})) load(); };
 $("q").oninput = load;
 $("sort").onchange = load;
+
+const mk = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+const fill = (id, items) => $(id).replaceChildren(...(items.length ? items : ["কিছু নেই"]).map(x => mk("li", x)));
+const bookLine = b => `${b.title}, ${b.author}, ${b.year}`;
+const post = body => ({method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+
+function drawTree(n){
+  const li = mk("li", `${n.name} (${n.count})`);
+  if(n.children.length){
+    const ul = document.createElement("ul");
+    n.children.forEach(c => ul.appendChild(drawTree(c)));
+    li.appendChild(ul);
+  }
+  return li;
+}
+async function loadSide(){
+  const h = await request("/history"); if(h) fill("hist", h.items);
+  const t = await request("/categories"); if(t) $("tree").replaceChildren(drawTree(t));
+  const w = await request("/waiting"); if(w) fill("wList", w.items.map(x => `${x.person}: ${x.book}`));
+}
+$("yBtn").onclick = async () => {
+  showMsg();
+  const y = $("yq").value;
+  if(!y) return;
+  const r = await request(`/books/year/${y}`);
+  if(r){ $("outTitle").textContent = `${y} সালের বই`; fill("out", r.books.map(bookLine)); }
+};
+$("spBtn").onclick = async () => {
+  const r = await request("/speed");
+  if(r) $("spOut").textContent = `${r.size}টি সংখ্যায়: Linear ${r.linear_ms} ms, Binary ${r.binary_ms} ms`;
+};
+$("wJoin").onclick = async () => {
+  const p = $("wp").value.trim(), b = $("wb").value.trim();
+  if(!p || !b){ showMsg("নাম আর বইয়ের নাম দুটোই লিখুন"); return; }
+  showMsg();
+  if(await request("/waiting", post({person:p, book:b}))){ $("wp").value = ""; $("wb").value = ""; loadSide(); }
+};
+$("wServe").onclick = async () => { showMsg(); if(await request("/waiting/serve", {method:"POST"})) loadSide(); };
 load();
 </script>
 </body>
